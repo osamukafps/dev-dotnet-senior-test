@@ -4,6 +4,8 @@ using DevDotnetSrTest.Infra.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using OpenTelemetry.Resources;
+using OpenTelemetry.Trace;
 
 namespace DevDotnetSrTest.Infra;
 
@@ -17,6 +19,13 @@ public static class DependencyInjection
         services.AddScoped<IAppDbContext>(provider => provider.GetRequiredService<AppDbContext>());
         services.Configure<JwtOptions>(configuration.GetSection(JwtOptions.SectionName));
         services.AddSingleton<ITokenService, TokenService>();
+
+        services.AddOpenTelemetry()
+            .WithTracing(tracing => tracing
+                .SetResourceBuilder(ResourceBuilder.CreateDefault().AddService("DevDotnetSrTest.API"))
+                .AddAspNetCoreInstrumentation()
+                .AddSource("DevDotnetSrTest.Application")
+                .AddConsoleExporter());
 
         return services;
     }
