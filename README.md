@@ -81,6 +81,54 @@ Decisoes dessa etapa:
 - `TotalAmount` é calculado no domínio e não deve ser persistido.
 - Construtores privados foram mantidos para compatibilidade futura com EF Core.
 
+## Etapa 2 - Application - OK (Implementado)
+
+A etapa 2 implementa a camada de aplicação, responsável por orquestrar os casos de uso do sistema sem conter regra de negócio que pertence ao domínio.
+
+Arquivos principais:
+
+- `DevDotnetSrTest.Application/Abstractions/IAppDbContext.cs`
+- `DevDotnetSrTest.Application/Common/PagedResult.cs`
+- `DevDotnetSrTest.Application/Common/Behaviors/LoggingBehavior.cs`
+- `DevDotnetSrTest.Application/Common/Behaviors/ValidationBehavior.cs`
+- `DevDotnetSrTest.Application/DependencyInjection.cs`
+- `DevDotnetSrTest.Application/Orders/CreateOrder/*`
+- `DevDotnetSrTest.Application/Orders/CancelOrder/*`
+- `DevDotnetSrTest.Application/Orders/GetOrders/*`
+- `DevDotnetSrTest.Application/Orders/GetOrderById/*`
+- `DevDotnetSrTest.UnitTests/Application/*`
+
+Casos de uso implementados:
+
+| Caso de uso | Tipo | Resultado |
+|-------------|------|-----------|
+| Criar pedido | Command | `Result<OrderResponse>` |
+| Cancelar pedido | Command | `Result` |
+| Listar pedidos paginados | Query | `Result<PagedResult<OrderSummaryResponse>>` |
+| Buscar pedido por ID | Query | `Result<OrderResponse>` |
+
+Decisoes dessa etapa:
+
+- A aplicação referencia `Domain` e define a porta `IAppDbContext`.
+- Os handlers dependem de `IAppDbContext`, não de `DbContext` concreto.
+- Não foi criado repositório genérico.
+- Commands e queries foram separados seguindo CQRS.
+- `TotalAmount` nas responses vem de `Order.TotalAmount`, mantendo a regra no domínio.
+- Validação de input usa FluentValidation via `ValidationBehavior`.
+- Falhas de negócio continuam representadas por `Result`.
+- `LoggingBehavior` foi registrado antes do `ValidationBehavior`, mantendo a ordem Logging -> Validation -> Handler.
+- Testes dos handlers usam SQLite in-memory com um `TestAppDbContext`, sem antecipar a infraestrutura real da próxima etapa.
+
+Testes de handlers implementados:
+
+- Criação de pedido válido persiste dados e retorna `Status == "Pending"` com total correto.
+- Cancelamento com ID inexistente retorna `Order.NotFound`.
+- Cancelamento de pedido `Pending` persiste status `Cancelled`.
+- Cancelamento de pedido não-pendente retorna `Order.NotCancellable`.
+- Listagem paginada retorna `TotalCount`, `Page`, `PageSize`, `TotalPages` e itens da página.
+- Busca por ID inexistente retorna `Order.NotFound`.
+- Busca por ID existente retorna response completa.
+
 ## Para validar o estado atual
 
 Build da solution:
@@ -89,7 +137,7 @@ Build da solution:
 dotnet build DevDotnetSrTest.sln
 ```
 
-Testes unitarios da CP1:
+Testes unitários:
 
 ```bash
 dotnet test DevDotnetSrTest.UnitTests/DevDotnetSrTest.UnitTests.csproj
@@ -98,5 +146,4 @@ dotnet test DevDotnetSrTest.UnitTests/DevDotnetSrTest.UnitTests.csproj
 Resultado esperado:
 
 - Build sem erros.
-- Testes unitários do domínio passando.
-
+- Testes unitários do domínio e dos handlers passando.
