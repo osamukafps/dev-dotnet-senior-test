@@ -41,6 +41,9 @@ dist/
 out/
 
 ## Secrets
+.env
+.env.*
+!.env.example
 appsettings.Development.json
 appsettings.*.local.json
 secrets.json
