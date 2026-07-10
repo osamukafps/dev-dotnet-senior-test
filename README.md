@@ -308,17 +308,14 @@ dotnet test DevDotnetSrTest.IntegrationTests/DevDotnetSrTest.IntegrationTests.cs
 
 ### Pré-requisito
 
-A imagem precisa de `JWT_KEY` por variável de ambiente (mínimo 32 caracteres):
+Crie o `.env` a partir do exemplo e informe a chave JWT (mínimo 32 caracteres):
 
 ```bash
-export JWT_KEY=sua-chave-docker-com-pelo-menos-32-caracteres
+cp .env.example .env
+# edite .env e defina Jwt__Key
 ```
 
-Ou coloque no `.env`:
-
-```env
-JWT_KEY=sua-chave-docker-com-pelo-menos-32-caracteres
-```
+O `docker-compose.yml` carrega o `.env` via `env_file`, passando `Jwt__Key` direto para o container.
 
 ### Somente API
 

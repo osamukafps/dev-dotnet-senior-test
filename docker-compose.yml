@@ -3,8 +3,9 @@ services:
     build: .
     ports:
       - "8080:8080"
+    env_file:
+      - .env
     environment:
-      - Jwt__Key=${JWT_KEY}
       - ConnectionStrings__Default=Data Source=/data/ecommerce.db
       - RunMigrationsOnStartup=true
     volumes:
