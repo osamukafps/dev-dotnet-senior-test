@@ -49,5 +49,5 @@ secrets.json
 .DS_Store
 Thumbs.db
 
-## Docs (versioned separately for AI/agentic implementation)
+## Local implementation notes
 docs/
