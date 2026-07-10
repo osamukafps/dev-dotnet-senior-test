@@ -129,6 +129,63 @@ Testes de handlers implementados:
 - Busca por ID inexistente retorna `Order.NotFound`.
 - Busca por ID existente retorna response completa.
 
+## Etapa 3 - Infrastructure - OK (Implementado)
+
+A etapa 3 implementa a infraestrutura técnica necessária para persistência e emissão de tokens JWT, sem expor endpoints HTTP ainda.
+
+Arquivos principais:
+
+- `DevDotnetSrTest.Infra/Persistence/AppDbContext.cs`
+- `DevDotnetSrTest.Infra/Persistence/Configurations/OrderConfiguration.cs`
+- `DevDotnetSrTest.Infra/Persistence/Configurations/OrderItemConfiguration.cs`
+- `DevDotnetSrTest.Infra/Persistence/DesignTimeAppDbContextFactory.cs`
+- `DevDotnetSrTest.Infra/Persistence/Migrations/*InitialCreate*`
+- `DevDotnetSrTest.Infra/Authentication/JwtOptions.cs`
+- `DevDotnetSrTest.Infra/Authentication/LoginCredentials.cs`
+- `DevDotnetSrTest.Infra/Authentication/TokenResponse.cs`
+- `DevDotnetSrTest.Infra/Authentication/ITokenService.cs`
+- `DevDotnetSrTest.Infra/Authentication/TokenService.cs`
+- `DevDotnetSrTest.Infra/DependencyInjection.cs`
+- `.env.example`
+
+Decisoes dessa etapa:
+
+- `AppDbContext` implementa `IAppDbContext`, mantendo a porta na aplicação e a implementação na infraestrutura.
+- EF Core usa SQLite como provider concreto apenas na Infra.
+- `Order.Items` é mapeado com backing field e cascade delete.
+- `OrderStatus` é persistido como inteiro.
+- `TotalAmount` e `LineTotal` não são persistidos, pois são valores calculados no domínio.
+- A migration inicial cria as tabelas de pedidos e itens sem colunas calculadas.
+- O serviço JWT usa usuário fixo em memória, conforme escopo do teste.
+- Segredos não são versionados: `Jwt__Key` deve vir por variável de ambiente.
+- `.env.example` documenta o contrato local, mas o `.env` real fica ignorado.
+
+## Configuração Local
+
+O projeto usa variáveis de ambiente para segredos. A chave JWT não é versionada.
+
+Crie o arquivo local a partir do exemplo:
+
+```bash
+cp .env.example .env
+```
+
+Edite `.env` e informe uma chave com pelo menos 32 caracteres:
+
+```env
+Jwt__Key=sua-chave-local-com-pelo-menos-32-caracteres
+```
+
+O .NET não carrega `.env` automaticamente. Antes de executar a API localmente, exporte as variáveis no terminal:
+
+```bash
+export $(grep -v '^#' .env | xargs)
+```
+
+Configurações não sensíveis, como issuer, audience, expiração do token e connection string padrão, ficam em `appsettings.json`.
+
+Em Docker, a mesma variável `Jwt__Key` será injetada via ambiente em etapa futura.
+
 ## Para validar o estado atual
 
 Build da solution:
