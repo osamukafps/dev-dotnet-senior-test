@@ -186,9 +186,174 @@ Configurações não sensíveis, como issuer, audience, expiração do token e c
 
 Em Docker, a mesma variável `Jwt__Key` será injetada via ambiente em etapa futura.
 
-## Para validar o estado atual
+## Etapa 4 - API - OK (Implementado)
 
-Build da solution:
+A etapa 4 implementa a camada de entrada HTTP com Minimal API, autenticação JWT, Swagger, tratamento de erros e migrations automáticas no startup.
+
+Arquivos principais:
+
+- `DevDotnetSrTest.API/Program.cs`
+- `DevDotnetSrTest.API/Endpoints/AuthEndpoints.cs`
+- `DevDotnetSrTest.API/Endpoints/OrderEndpoints.cs`
+- `DevDotnetSrTest.API/Contracts/Auth/LoginRequest.cs`
+- `DevDotnetSrTest.API/Contracts/Orders/CreateOrderRequest.cs`
+- `DevDotnetSrTest.API/Extensions/AuthenticationExtensions.cs`
+- `DevDotnetSrTest.API/Extensions/SwaggerExtensions.cs`
+- `DevDotnetSrTest.API/Extensions/MigrationExtensions.cs`
+- `DevDotnetSrTest.API/Extensions/ResultExtensions.cs`
+- `DevDotnetSrTest.API/Middleware/GlobalExceptionHandler.cs`
+
+Endpoints implementados:
+
+| Método | Rota | Autenticação | Sucesso |
+|--------|------|--------------|---------|
+| `POST` | `/auth/login` | Não | `200 OK` com token |
+| `POST` | `/api/orders` | Sim | `201 Created` |
+| `GET` | `/api/orders` | Sim | `200 OK` |
+| `GET` | `/api/orders/{id}` | Sim | `200 OK` |
+| `PATCH` | `/api/orders/{id}/cancel` | Sim | `204 No Content` |
+
+Decisoes dessa etapa:
+
+- A API usa Minimal API organizada por módulos de endpoint.
+- Endpoints são finos: montam commands/queries, enviam via MediatR e traduzem o resultado HTTP.
+- `ResultExtensions` centraliza o mapeamento de `Result` para `IResult`.
+- `GlobalExceptionHandler` converte `ValidationException` em `ValidationProblemDetails` e erros inesperados em `ProblemDetails`.
+- Endpoints de pedidos são protegidos por JWT.
+- `Jwt__Key` continua vindo apenas por variável de ambiente.
+- Swagger fica habilitado para facilitar avaliação manual e possui configuração Bearer.
+- Migrations são aplicadas automaticamente no startup, controladas por `RunMigrationsOnStartup`.
+- O endpoint template `/weatherforecast` foi removido.
+
+## Execução Local Da API
+
+Prepare a variável de ambiente JWT:
+
+```bash
+cp .env.example .env
+export $(grep -v '^#' .env | xargs)
+```
+
+Execute a API:
+
+```bash
+dotnet run --project DevDotnetSrTest.API
+```
+
+Swagger:
+
+```text
+http://localhost:5062/swagger
+```
+
+Login:
+
+```bash
+curl -X POST http://localhost:5062/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email":"dev@martech.com","password":"Senha@123"}'
+```
+
+Use o token retornado como Bearer nos endpoints `/api/orders`.
+
+Criar pedido:
+
+```bash
+curl -X POST http://localhost:5062/api/orders \
+  -H "Authorization: Bearer <token>" \
+  -H "Content-Type: application/json" \
+  -d '{"customerId":"3fa85f64-5717-4562-b3fc-2c963f66afa6","items":[{"productName":"Teclado Mecanico","quantity":2,"unitPrice":250.00}]}'
+```
+
+## Etapa 5 - Observabilidade & Entrega - OK (Implementado)
+
+A etapa 5 adiciona observabilidade, testes de integração e empacotamento com Docker.
+
+### Serilog
+
+Configurado como provider do host via `UseSerilog()` no `Program.cs`, lendo de `appsettings.json`.
+O `LoggingBehavior` emite no console logs estruturados para cada command/query com tempo de execução.
+
+Formato de saída:
+
+```text
+[HH:mm:ss INF] Handling application request CreateOrderCommand
+[HH:mm:ss INF] Handled application request CreateOrderCommand in 42ms
+```
+
+### OpenTelemetry
+
+Rastreamento de requests ASP.NET Core com exporter de console, registrado em `AddInfrastructure`.
+Source `DevDotnetSrTest.Application` preparado para instruments adicionais futuros.
+
+### Testes de Integração
+
+Cobertura de ponta a ponta com `WebApplicationFactory<Program>`:
+
+| Teste | Verifica |
+|-------|----------|
+| Fluxo completo | Login → criar pedido (201, Location) → GET por ID (200, TotalAmount correto) |
+| Sem token | GET /api/orders retorna 401 |
+| Items vazios | POST /api/orders retorna 400 |
+
+A factory usa SQLite temporário isolado por run e injeta `Jwt__Key` por variável de ambiente antes do host inicializar.
+
+Executar:
+
+```bash
+dotnet test DevDotnetSrTest.IntegrationTests/DevDotnetSrTest.IntegrationTests.csproj
+```
+
+## Docker
+
+### Pré-requisito
+
+A imagem precisa de `JWT_KEY` por variável de ambiente (mínimo 32 caracteres):
+
+```bash
+export JWT_KEY=sua-chave-docker-com-pelo-menos-32-caracteres
+```
+
+Ou coloque no `.env`:
+
+```env
+JWT_KEY=sua-chave-docker-com-pelo-menos-32-caracteres
+```
+
+### Somente API
+
+```bash
+docker compose up --build
+```
+
+API disponível em `http://localhost:8080`.
+O banco SQLite é criado dentro do volume `./data` e as migrations são aplicadas automaticamente no startup.
+
+### API + SonarQube
+
+```bash
+docker compose --profile sonar up
+```
+
+SonarQube disponível em `http://localhost:9000` (admin / admin no primeiro acesso).
+
+O SonarQube fica atrás do profile `sonar` para não exigir `vm.max_map_count` elevado nos ambientes de avaliação.
+
+### Análise com SonarScanner
+
+```bash
+dotnet sonarscanner begin /k:"ecommerce" \
+  /d:sonar.host.url="http://localhost:9000" \
+  /d:sonar.token="<token-do-sonar>"
+
+dotnet build DevDotnetSrTest.sln
+
+dotnet sonarscanner end /d:sonar.token="<token-do-sonar>"
+```
+
+## Verificação Completa
+
+Build:
 
 ```bash
 dotnet build DevDotnetSrTest.sln
@@ -200,7 +365,24 @@ Testes unitários:
 dotnet test DevDotnetSrTest.UnitTests/DevDotnetSrTest.UnitTests.csproj
 ```
 
-Resultado esperado:
+Testes de integração:
 
-- Build sem erros.
-- Testes unitários do domínio e dos handlers passando.
+```bash
+dotnet test DevDotnetSrTest.IntegrationTests/DevDotnetSrTest.IntegrationTests.csproj
+```
+
+Execução local com Serilog e OTel no console:
+
+```bash
+export $(grep -v '^#' .env | xargs)
+dotnet run --project DevDotnetSrTest.API
+```
+
+Docker:
+
+```bash
+docker compose up --build
+curl -X POST http://localhost:8080/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email":"dev@martech.com","password":"Senha@123"}'
+```
