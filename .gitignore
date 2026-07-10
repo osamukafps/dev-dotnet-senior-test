@@ -26,6 +26,7 @@ bld/
 [Oo]bj/
 [Ll]og/
 [Ll]ogs/
+*.db
 
 ## Visual Studio
 .vs/
@@ -51,6 +52,9 @@ secrets.json
 ## OS
 .DS_Store
 Thumbs.db
+
+## Docker volume (SQLite persistido pelo container)
+data/
 
 ## Local implementation notes
 docs/
