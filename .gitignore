@@ -56,5 +56,8 @@ Thumbs.db
 ## Docker volume (SQLite persistido pelo container)
 data/
 
+## SonarQube scanner cache local
+.sonarqube/
+
 ## Local implementation notes
 docs/
